@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>Календар с отметки</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#13151b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#13151b; --surface:#1b1e26; --line:#2a2e39; --text:#e7e9f0; --muted:#8c93a6;
+  --ok:#6dcb9a; --no:#ee8283; --mid:#ecc96b; --today:#9fb1ff;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+main{max-width:480px;margin:0 auto;padding:20px 14px 28px}
+.countdown{position:relative;display:flex;align-items:baseline;gap:10px;margin:0 0 16px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(135deg,color-mix(in srgb,var(--today) 16%,var(--surface)),var(--surface));cursor:pointer}
+.countdown b{font-size:2.2rem;font-weight:800;color:var(--today);line-height:1;letter-spacing:-.02em}
+.countdown span{color:var(--muted);font-size:.9rem;font-weight:600}
+.countdown input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cell.goal::after{content:"";position:absolute;right:7px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--today)}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+h1{font-size:1.5rem;font-weight:800;margin:0;letter-spacing:-.01em}
+h1 span{color:var(--muted);font-weight:600;margin-left:6px}
+.nav{display:flex;gap:6px}
+.nav button,.today{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:12px;height:40px;min-width:40px;font:inherit;font-weight:600;cursor:pointer;padding:0 12px}
+.nav button:hover,.today:hover{border-color:#3b4150}
+button:focus-visible{outline:2px solid var(--today);outline-offset:2px}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.dow{margin-bottom:5px}
+.dow div{text-align:center;font-size:.78rem;color:var(--muted);font-weight:600;padding:4px 0}
+.cell{position:relative;aspect-ratio:1;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;padding:0;cursor:pointer;display:flex;align-items:flex-start;justify-content:flex-start}
+.cell.empty{visibility:hidden;pointer-events:none}
+.cell .n{position:absolute;top:5px;left:7px;font-size:.78rem;font-weight:600;color:var(--muted)}
+.cell svg{position:absolute;inset:0;margin:auto;width:46%;height:46%;fill:none;stroke:var(--c);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.cell.ok{--c:var(--ok)} .cell.no{--c:var(--no)} .cell.mid{--c:var(--mid)}
+.cell.ok,.cell.no,.cell.mid{background:color-mix(in srgb,var(--c) 14%,var(--surface));border-color:color-mix(in srgb,var(--c) 38%,var(--line))}
+.cell.ok .n,.cell.no .n,.cell.mid .n{color:color-mix(in srgb,var(--c) 70%,var(--text))}
+.cell.today{box-shadow:0 0 0 2px var(--today)}
+.cell.today .n{color:var(--today);font-weight:800}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.tool{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:10px 4px 8px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tool svg{width:22px;height:22px;fill:none;stroke:var(--c,var(--muted));stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.tool small{font-size:.72rem;color:var(--muted);font-weight:600}
+.tool.ok{--c:var(--ok)} .tool.no{--c:var(--no)} .tool.mid{--c:var(--mid)}
+.tool[aria-pressed="true"]{background:color-mix(in srgb,var(--c,var(--today)) 16%,var(--surface));border-color:var(--c,var(--today))}
+.tool[aria-pressed="true"] small{color:var(--text)}
+.hint{color:var(--muted);font-size:.8rem;text-align:center;margin:14px 0 0;line-height:1.5}
+@media (prefers-reduced-motion:no-preference){.cell{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<main>
+  <label class="countdown" id="cd"><b id="cdN"></b><span id="cdT"></span><input type="date" id="cdIn" aria-label="Крайна дата"></label>
+  <header>
+    <h1 id="title"></h1>
+    <div class="nav">
+      <button id="prev" aria-label="Предишен месец">‹</button>
+      <button class="today" id="todayBtn">Днес</button>
+      <button id="next" aria-label="Следващ месец">›</button>
+    </div>
+  </header>
+  <div class="dow" id="dow"></div>
+  <div class="grid" id="grid"></div>
+  <div class="tools" id="tools"></div>
+  <p class="hint">Избери знак долу и докосвай дните. Докосване на същия знак го маха.</p>
+</main>
+<script>
+const MONTHS=['Януари','Февруари','Март','Април','Май','Юни','Юли','Август','Септември','Октомври','Ноември','Декември'];
+const DOW=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+const ICON={
+  ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  no:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  mid:'<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>',
+  clear:'<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" opacity=".55"/></svg>'
+};
+const LABEL={ok:'Успех',no:'Неуспех',mid:'Частично',clear:'Изтрий'};
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
+let marks={};
+try{marks=JSON.parse(localStorage.getItem('cal-marks')||'{}')||{}}catch(e){marks={}}
+const save=()=>{try{localStorage.setItem('cal-marks',JSON.stringify(marks))}catch(e){}};
+const now=new Date();
+let y=now.getFullYear(), m=now.getMonth(), tool='ok';
+
+const DEFAULT_TARGET='2027-05-14';
+let target=DEFAULT_TARGET;
+try{target=localStorage.getItem('cal-target')||DEFAULT_TARGET}catch(e){}
+function parseD(s){const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function updateCountdown(){
+  const t=parseD(target), d=new Date(), t0=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  const n=Math.round((t-t0)/86400000);
+  const label=pad(t.getDate())+'.'+pad(t.getMonth()+1)+'.'+t.getFullYear();
+  const N=document.getElementById('cdN'), T=document.getElementById('cdT');
+  if(n>0){N.textContent=n;T.textContent=(n===1?'ден':'дни')+' остават до '+label;}
+  else if(n===0){N.textContent='Днес';T.textContent='е денят · '+label;}
+  else{N.textContent=-n;T.textContent=(n===-1?'ден':'дни')+' от '+label;}
+  document.getElementById('cdIn').value=target;
+}
+document.getElementById('cdIn').addEventListener('change',e=>{
+  if(!e.target.value) return;
+  target=e.target.value;
+  try{localStorage.setItem('cal-target',target)}catch(err){}
+  updateCountdown(); render();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateCountdown();});
+document.getElementById('dow').innerHTML=DOW.map(d=>'<div>'+d+'</div>').join('');
+
+function render(){
+  document.getElementById('title').innerHTML=MONTHS[m]+'<span>'+y+'</span>';
+  const first=(new Date(y,m,1).getDay()+6)%7;
+  const days=new Date(y,m+1,0).getDate();
+  const todayKey=keyOf(now.getFullYear(),now.getMonth(),now.getDate());
+  const counts={ok:0,no:0,mid:0};
+  let html='';
+  for(let i=0;i<first;i++) html+='<div class="cell empty"></div>';
+  for(let d=1;d<=days;d++){
+    const k=keyOf(y,m,d), v=marks[k];
+    if(v&&counts[v]!==undefined) counts[v]++;
+    html+='<button class="cell'+(v?' '+v:'')+(k===todayKey?' today':'')+(k===target?' goal':'')+'" data-k="'+k+'" aria-label="'+d+' '+MONTHS[m]+(v?', '+LABEL[v]:'')+'"><span class="n">'+d+'</span>'+(v?ICON[v]:'')+'</button>';
+  }
+  document.getElementById('grid').innerHTML=html;
+  document.getElementById('tools').innerHTML=['ok','no','mid','clear'].map(t=>
+    '<button class="tool '+t+'" data-t="'+t+'" aria-pressed="'+(tool===t)+'">'+ICON[t]+'<small>'+(t==='clear'?'Изтрий':counts[t]+' · '+LABEL[t])+'</small></button>').join('');
+}
+document.getElementById('grid').addEventListener('click',e=>{
+  const b=e.target.closest('.cell[data-k]'); if(!b) return;
+  const k=b.dataset.k;
+  if(tool==='clear'||marks[k]===tool) delete marks[k]; else marks[k]=tool;
+  save(); render();
+  const again=document.querySelector('.cell[data-k="'+k+'"]'); if(again) again.focus({preventScroll:true});
+});
+document.getElementById('tools').addEventListener('click',e=>{
+  const b=e.target.closest('.tool'); if(!b) return;
+  tool=b.dataset.t; render();
+});
+document.getElementById('prev').onclick=()=>{m--; if(m<0){m=11;y--} render();};
+document.getElementById('next').onclick=()=>{m++; if(m>11){m=0;y++} render();};
+document.getElementById('todayBtn').onclick=()=>{y=now.getFullYear(); m=now.getMonth(); render();};
+updateCountdown();
+render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
