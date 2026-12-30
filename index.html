@@ -13,7 +13,7 @@
 :root{
   color-scheme:dark;
   --bg:#13151b; --surface:#1b1e26; --line:#2a2e39; --text:#e7e9f0; --muted:#8c93a6;
-  --ok:#6dcb9a; --no:#ee8283; --mid:#ecc96b; --today:#9fb1ff;
+  --ok:#6dcb9a; --no:#ee8283; --mid:#ecc96b; --today:#9fb1ff; --rest:#63b3f5;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
@@ -40,18 +40,21 @@ button:focus-visible{outline:2px solid var(--today);outline-offset:2px}
 .cell.empty{visibility:hidden;pointer-events:none}
 .cell .n{position:absolute;top:5px;left:7px;font-size:.78rem;font-weight:600;color:var(--muted)}
 .cell svg{position:absolute;inset:0;margin:auto;width:46%;height:46%;fill:none;stroke:var(--c);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.cell.ok{--c:var(--ok)} .cell.no{--c:var(--no)} .cell.mid{--c:var(--mid)}
-.cell.ok,.cell.no,.cell.mid{background:color-mix(in srgb,var(--c) 14%,var(--surface));border-color:color-mix(in srgb,var(--c) 38%,var(--line))}
-.cell.ok .n,.cell.no .n,.cell.mid .n{color:color-mix(in srgb,var(--c) 70%,var(--text))}
+.cell.ok{--c:var(--ok)} .cell.no{--c:var(--no)} .cell.mid{--c:var(--mid)} .cell.rest{--c:var(--rest)}
+.cell.ok,.cell.no,.cell.mid,.cell.rest{background:color-mix(in srgb,var(--c) 14%,var(--surface));border-color:color-mix(in srgb,var(--c) 38%,var(--line))}
+.cell.ok .n,.cell.no .n,.cell.mid .n,.cell.rest .n{color:color-mix(in srgb,var(--c) 70%,var(--text))}
 .cell.today{box-shadow:0 0 0 2px var(--today)}
 .cell.today .n{color:var(--today);font-weight:800}
-.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
-.tool{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:10px 4px 8px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:20px;padding:4px}
+.tool{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:10px 2px 8px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
 .tool svg{width:22px;height:22px;fill:none;stroke:var(--c,var(--muted));stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.tool small{font-size:.72rem;color:var(--muted);font-weight:600}
-.tool.ok{--c:var(--ok)} .tool.no{--c:var(--no)} .tool.mid{--c:var(--mid)}
-.tool[aria-pressed="true"]{background:color-mix(in srgb,var(--c,var(--today)) 16%,var(--surface));border-color:var(--c,var(--today))}
+.tool small{font-size:.66rem;color:var(--muted);font-weight:600;white-space:nowrap}
+.tool .cnt{font-size:.9rem;font-weight:800;color:var(--text);min-height:1.1em}
+.tool.ok{--c:var(--ok)} .tool.no{--c:var(--no)} .tool.mid{--c:var(--mid)} .tool.rest{--c:var(--rest)} .tool.clear{--c:#aab2c5}
+.tool[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent),0 0 16px 3px color-mix(in srgb,var(--c) 40%,transparent)}
 .tool[aria-pressed="true"] small{color:var(--text)}
+.grid.view .cell{cursor:default}
+@media (prefers-reduced-motion:no-preference){.tool{transition:box-shadow .15s,border-color .15s}}
 .hint{color:var(--muted);font-size:.8rem;text-align:center;margin:14px 0 0;line-height:1.5}
 @media (prefers-reduced-motion:no-preference){.cell{transition:background .15s,border-color .15s}}
 </style>
@@ -70,7 +73,7 @@ button:focus-visible{outline:2px solid var(--today);outline-offset:2px}
   <div class="dow" id="dow"></div>
   <div class="grid" id="grid"></div>
   <div class="tools" id="tools"></div>
-  <p class="hint">Избери знак долу и докосвай дните. Докосване на същия знак го маха.</p>
+  <p class="hint" id="hint"></p>
 </main>
 <script>
 const MONTHS=['Януари','Февруари','Март','Април','Май','Юни','Юли','Август','Септември','Октомври','Ноември','Декември'];
@@ -79,16 +82,17 @@ const ICON={
   ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   no:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   mid:'<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>',
+  rest:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" style="fill:var(--c)"/></svg>',
   clear:'<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" opacity=".55"/></svg>'
 };
-const LABEL={ok:'Успех',no:'Неуспех',mid:'Частично',clear:'Изтрий'};
+const LABEL={ok:'Успех',no:'Неуспех',mid:'Частично',rest:'Почивка',clear:'Изтрий'};
 const pad=n=>String(n).padStart(2,'0');
 const keyOf=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
 let marks={};
 try{marks=JSON.parse(localStorage.getItem('cal-marks')||'{}')||{}}catch(e){marks={}}
 const save=()=>{try{localStorage.setItem('cal-marks',JSON.stringify(marks))}catch(e){}};
 const now=new Date();
-let y=now.getFullYear(), m=now.getMonth(), tool='ok';
+let y=now.getFullYear(), m=now.getMonth(), tool=null;
 
 const DEFAULT_TARGET='2027-05-14';
 let target=DEFAULT_TARGET;
@@ -118,7 +122,7 @@ function render(){
   const first=(new Date(y,m,1).getDay()+6)%7;
   const days=new Date(y,m+1,0).getDate();
   const todayKey=keyOf(now.getFullYear(),now.getMonth(),now.getDate());
-  const counts={ok:0,no:0,mid:0};
+  const counts={ok:0,no:0,mid:0,rest:0};
   let html='';
   for(let i=0;i<first;i++) html+='<div class="cell empty"></div>';
   for(let d=1;d<=days;d++){
@@ -127,11 +131,13 @@ function render(){
     html+='<button class="cell'+(v?' '+v:'')+(k===todayKey?' today':'')+(k===target?' goal':'')+'" data-k="'+k+'" aria-label="'+d+' '+MONTHS[m]+(v?', '+LABEL[v]:'')+'"><span class="n">'+d+'</span>'+(v?ICON[v]:'')+'</button>';
   }
   document.getElementById('grid').innerHTML=html;
-  document.getElementById('tools').innerHTML=['ok','no','mid','clear'].map(t=>
-    '<button class="tool '+t+'" data-t="'+t+'" aria-pressed="'+(tool===t)+'">'+ICON[t]+'<small>'+(t==='clear'?'Изтрий':counts[t]+' · '+LABEL[t])+'</small></button>').join('');
+  document.getElementById('tools').innerHTML=['ok','no','mid','rest','clear'].map(t=>
+    '<button class="tool '+t+'" data-t="'+t+'" aria-pressed="'+(tool===t)+'">'+ICON[t]+'<small>'+LABEL[t]+'</small><span class="cnt">'+(t==='clear'?'':counts[t])+'</span></button>').join('');
+  document.getElementById('grid').classList.toggle('view',!tool);
+  document.getElementById('hint').textContent=tool?'Докосвай дните, за да ги отбелязваш. Натисни светналия бутон пак, за да спреш.':'Избери бутон долу, за да отбелязваш дни. Сега календарът е само за разглеждане.';
 }
 document.getElementById('grid').addEventListener('click',e=>{
-  const b=e.target.closest('.cell[data-k]'); if(!b) return;
+  const b=e.target.closest('.cell[data-k]'); if(!b||!tool) return;
   const k=b.dataset.k;
   if(tool==='clear'||marks[k]===tool) delete marks[k]; else marks[k]=tool;
   save(); render();
@@ -139,7 +145,7 @@ document.getElementById('grid').addEventListener('click',e=>{
 });
 document.getElementById('tools').addEventListener('click',e=>{
   const b=e.target.closest('.tool'); if(!b) return;
-  tool=b.dataset.t; render();
+  tool=(tool===b.dataset.t)?null:b.dataset.t; render();
 });
 document.getElementById('prev').onclick=()=>{m--; if(m<0){m=11;y--} render();};
 document.getElementById('next').onclick=()=>{m++; if(m>11){m=0;y++} render();};
